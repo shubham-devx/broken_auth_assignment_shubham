@@ -1,0 +1,39 @@
+(1) Login response--
+
+POST /auth/login
+Response:
+{
+  "loginSessionId": "smhkm0k"
+}
+
+(2) OTP verify response--
+
+POST /auth/verify-otp
+Response:
+{
+ "message": "OTP verified",
+    "sessionId": "smhkm0k"
+}
+
+(3) Token generation response--
+POST/ auth/token
+{
+    "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6InN1YmhhbXYyMDAzQGdtYWlsLmNvbSIsInNlc3Npb25JZCI6InNtaGttMGsiLCJpYXQiOjE3NzA4MzYxNTgsImV4cCI6MTc3MDgzNzA1OH0.kn52Z_awH8tcRo-FCLm8YRpPpg7x7EpocyuYcGwENV0",
+    "expires_in": 900
+}
+
+
+(4) Protected route response--
+GET /protected
+Response:
+
+{
+    "message": "Access granted",
+    "user": {
+        "email": "subhamv2003@gmail.com",
+        "sessionId": "smhkm0k",
+        "iat": 1770836158,
+        "exp": 1770837058
+    },
+    "success_flag": "FLAG-c3ViaGFtdjIwMDNAZ21haWwuY29tX0NPTVBMRVRFRF9BU1NJR05NRU5U"
+}

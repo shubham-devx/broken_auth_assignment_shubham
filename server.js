@@ -1,3 +1,4 @@
+require('dotenv').config()
 const express = require("express");
 const cookieParser = require("cookie-parser");
 const jwt = require("jsonwebtoken");
@@ -15,7 +16,7 @@ const otpStore = {};
 // Middleware
 app.use(requestLogger);
 app.use(express.json());
-
+app.use(cookieParser());
 
 app.get("/", (req, res) => {
   res.json({
@@ -28,36 +29,30 @@ app.get("/", (req, res) => {
 // CHANGE 1: /auth/login endpoint
 app.post("/auth/login", (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email } = req.body;
 
-    if (!email || !password) {
-      return res.status(400).json({ error: "Email and password required" });
+    if (!email) {
+      return res.status(400).json({ error: "Email required" });
     }
 
-    // Generate session and OTP
     const loginSessionId = Math.random().toString(36).substring(7);
-    const otp = Math.floor(100000 + Math.random() * 900000); // 6-digit OTP
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
 
-    // Store session with 2-minute expiry
     loginSessions[loginSessionId] = {
       email,
-      password,
       createdAt: Date.now(),
-      expiresAt: Date.now() + 2 * 60 * 1000, // 2 minutes
+      expiresAt: Date.now() + 2 * 60 * 1000,
     };
 
-    // Store OTP
     otpStore[loginSessionId] = otp;
 
-    console.log(`[OTP] Session ${loginSessionId} generated`);
+    console.log(`[OTP] Session ${loginSessionId} generated: ${otp}`);
 
     return res.status(200).json({
-      message: "OTP sent",
       loginSessionId,
     });
   } catch (error) {
     return res.status(500).json({
-      status: "error",
       message: "Login failed",
     });
   }
@@ -83,7 +78,7 @@ app.post("/auth/verify-otp", (req, res) => {
       return res.status(401).json({ error: "Session expired" });
     }
 
-    if (parseInt(otp) !== otpStore[loginSessionId]) {
+    if (otp !== otpStore[loginSessionId]) {
       return res.status(401).json({ error: "Invalid OTP" });
     }
 
@@ -109,27 +104,30 @@ app.post("/auth/verify-otp", (req, res) => {
 
 app.post("/auth/token", (req, res) => {
   try {
-    const token = req.headers.authorization;
+    const sessionId = req.cookies?.session_token;
 
-    if (!token) {
-      return res
-        .status(401)
-        .json({ error: "Unauthorized - valid session required" });
+    console.log("Session ID from cookie:", sessionId); // Debug log
+
+    if (!sessionId) {
+      return res.status(401).json({
+        error: "Unauthorized - session cookie missing",
+      });
     }
 
-    const session = loginSessions[token.replace("Bearer ", "")];
+    const session = loginSessions[sessionId];
 
     if (!session) {
-      return res.status(401).json({ error: "Invalid session" });
+      return res.status(401).json({
+        error: "Invalid session",
+      });
     }
 
-    // Generate JWT
     const secret = process.env.JWT_SECRET || "default-secret-key";
 
     const accessToken = jwt.sign(
       {
         email: session.email,
-        sessionId: token,
+        sessionId: sessionId,
       },
       secret,
       {
@@ -141,14 +139,14 @@ app.post("/auth/token", (req, res) => {
       access_token: accessToken,
       expires_in: 900,
     });
+
   } catch (error) {
+    console.error("Token Error:", error);
     return res.status(500).json({
-      status: "error",
       message: "Token generation failed",
     });
   }
 });
-
 // Protected route example
 app.get("/protected", authMiddleware, (req, res) => {
   return res.json({
